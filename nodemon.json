@@ -1,0 +1,5 @@
+{
+  "watch": ["server.js", "config", "middleware", "routes", "socket"],
+  "ignore": ["client", "node_modules", "public", "build"],
+  "ext": "js,json"
+}
