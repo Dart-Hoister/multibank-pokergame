@@ -16,25 +16,14 @@ const ConnectWallet = () => {
   useEffect(() => {
     if (!socket) return;
 
-    // Wait until the socket is truly connected
-    if (!socket.connected) {
-      const onConnect = () => {
-        console.log('🔗 Socket connected, proceeding with join...');
-        handleJoin();
-      };
-      socket.once('connect', onConnect);
-      return () => socket.off('connect', onConnect);
-    }
+    const walletAddress = query.get('walletAddress') || 'guest-wallet';
+    const gameId = parseInt(query.get('gameId') || '0');
+    const username = query.get('username') || 'Guest Player';
 
-    // If already connected, proceed immediately
-    handleJoin();
+    // Helper: join table once socket connected
+    const handleJoin = () => {
+      console.log('Socket connected, fetching lobby & joining table...');
 
-    function handleJoin() {
-      const walletAddress = query.get('walletAddress') || 'guest-wallet';
-      const gameId = parseInt(query.get('gameId') || '0');
-      const username = query.get('username') || 'Guest Player';
-
-      console.log('Emitting CS_FETCH_LOBBY_INFO...');
       socket.emit(CS_FETCH_LOBBY_INFO, {
         walletAddress,
         socketId: socket.id,
@@ -42,9 +31,8 @@ const ConnectWallet = () => {
         username,
       });
 
-      console.log('Emitting CS_JOIN_TABLE...');
       socket.emit(CS_JOIN_TABLE, {
-        tableId: 0,
+        tableId: 0, // TODO: optionally make dynamic
         wallet: {
           id: walletAddress,
           address: walletAddress,
@@ -55,9 +43,32 @@ const ConnectWallet = () => {
 
       setWalletAddress(walletAddress);
       setChipsAmount(10000);
+    };
 
-      navigate('/play');
+    if (!socket.connected) {
+      socket.once('connect', handleJoin);
+    } else {
+      handleJoin();
     }
+
+    // ✅ Wait for confirmation from server before navigating
+    socket.on('SC_TABLE_JOINED', (payload) => {
+      console.log('Joined table successfully:', payload);
+      Swal.fire({
+        title: `Welcome ${payload?.table?.players?.[payload.seatId]?.name || username}`,
+        text: `You joined ${payload?.table?.name || 'the table'}`,
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false,
+      });
+      navigate('/play'); // now safe to render Game UI
+    });
+
+    // 🧹 Cleanup listeners
+    return () => {
+      socket.off('connect', handleJoin);
+      socket.off('SC_TABLE_JOINED');
+    };
   }, [socket]);
 
   return <LoadingScreen />;

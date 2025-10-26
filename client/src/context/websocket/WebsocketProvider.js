@@ -22,7 +22,7 @@ const WebSocketProvider = ({ children }) => {
   const [socketId, setSocketId] = useState(null);
 
   useEffect(() => {
-    console.log('🟢 Initializing socket context');
+    console.log('Initializing socket context');
 
     // ✅ Create and connect the socket
     const newSocket = io(SOCKET_URI, {
@@ -37,11 +37,11 @@ const WebSocketProvider = ({ children }) => {
     window.socket = newSocket;
 
     newSocket.on('connect', () => {
-      console.log('✅ Connected to server:', newSocket.id);
+      console.log('Connected to server:', newSocket.id);
       setSocketId(newSocket.id);
 
       // 🔥 Emit lobby info right after connection
-      console.log('🎮 Emitting CS_FETCH_LOBBY_INFO...');
+      console.log('Emitting CS_FETCH_LOBBY_INFO...');
       newSocket.emit('CS_FETCH_LOBBY_INFO', {
         walletAddress: window?.walletAddress || 'guest-wallet',
         socketId: newSocket.id,
@@ -51,18 +51,18 @@ const WebSocketProvider = ({ children }) => {
     });
 
     newSocket.on('connect_error', (err) => {
-      console.error('❌ Socket connect_error:', err.message);
+      console.error('Socket connect_error:', err.message);
     });
 
     newSocket.on('disconnect', (reason) => {
-      console.warn('⚠️ Socket disconnected:', reason);
+      console.warn('Socket disconnected:', reason);
     });
 
     registerCallbacks(newSocket);
 
     // ✅ Cleanup on unmount
     return () => {
-      console.log('❌ Cleaning up socket...');
+      console.log('Cleaning up socket...');
       newSocket.emit(CS_DISCONNECT);
       newSocket.close();
       setSocket(null);

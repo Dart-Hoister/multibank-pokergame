@@ -8,6 +8,7 @@ const GameState = ({ children }) => {
 
   const initialState = {
     table: null,
+    seatId: null,
     tableReady: false,
     loading: true,
   };
@@ -17,29 +18,31 @@ const GameState = ({ children }) => {
   useEffect(() => {
     if (!socket) return;
 
-    // Function to (re)attach all listeners cleanly
-    const attachListeners = () => {
-      console.log("🎮 GameState attaching listeners for socket:", socket.id);
+    console.log("🧩 GameState attaching listeners for socket:", socket.id);
 
+    const attachListeners = () => {
       // --- Lobby info ---
       socket.on("SC_RECEIVE_LOBBY_INFO", (data) => {
-        console.log("📥 SC_RECEIVE_LOBBY_INFO", data);
+        console.log("📦 SC_RECEIVE_LOBBY_INFO", data);
+        dispatch({ type: "LOBBY_LOADED", payload: data });
       });
 
       // --- Table joined ---
       socket.on("SC_TABLE_JOINED", (payload) => {
-        const table = payload?.table || payload; // ✅ unwrap if nested
-        console.log("✅ SC_TABLE_JOINED received:", table);
+        const table = payload?.table || payload;
+        const seatId = payload?.seatId ?? null;
+
+        console.log("🎯 SC_TABLE_JOINED received:", table, "Seat:", seatId);
 
         dispatch({
           type: "TABLE_JOINED",
-          payload: table,
+          payload: { table, seatId },
         });
       });
 
       // --- Table updated ---
       socket.on("SC_TABLE_UPDATED", (payload) => {
-        const table = payload?.table || payload; // ✅ unwrap if nested
+        const table = payload?.table || payload;
         console.log("♻️ SC_TABLE_UPDATED received:", table);
 
         dispatch({
@@ -49,13 +52,9 @@ const GameState = ({ children }) => {
       });
     };
 
-    // Attach now
     attachListeners();
-
-    // Reattach when reconnecting
     socket.on("connect", attachListeners);
 
-    // Cleanup old listeners on unmount or reconnect
     return () => {
       socket.off("connect", attachListeners);
       socket.off("SC_RECEIVE_LOBBY_INFO");
@@ -64,15 +63,15 @@ const GameState = ({ children }) => {
     };
   }, [socket]);
 
-  // Debug state changes
   useEffect(() => {
-    console.log("🧩 GameState updated:", state);
+    console.log("🧠 GameState updated:", state);
   }, [state]);
 
   return (
     <gameContext.Provider
       value={{
         table: state.table,
+        seatId: state.seatId,
         tableReady: state.tableReady,
         loading: state.loading,
       }}

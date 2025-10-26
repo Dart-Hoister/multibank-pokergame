@@ -16,13 +16,13 @@ if (!g.process) {
 const rootElement = document.getElementById('root');
 
 ReactDOM.render(
-  <React.StrictMode>
+ // <React.StrictMode>
     <BrowserRouter>
       <Providers>
         <App />
       </Providers>
-    </BrowserRouter>
-  </React.StrictMode>,
+    </BrowserRouter>,
+//  </React.StrictMode>,
   rootElement
 );
 

@@ -1,5 +1,4 @@
-import React, { useContext } from 'react'
- 
+import React from 'react'
 import Button from '../buttons/Button'
 import { BetSlider } from './Betslider/BetSlider'
 import { UIWrapper } from './UIWrapper'
@@ -7,6 +6,7 @@ import { Row, Col } from 'react-bootstrap'
 
 export const GameUI = ({
   currentTable,
+  table,
   seatId,
   bet,
   setBet,
@@ -16,20 +16,36 @@ export const GameUI = ({
   check,
   call,
 }) => {
-   
+  const activeTable = currentTable || table
+  const seats = activeTable?.seats || activeTable?.players
 
+  // ✅ Improved guard — allows rendering when seat slot exists (even if empty)
+  const seatExists = Array.isArray(seats) && seatId != null && seatId < seats.length
+  const seat = seatExists ? seats[seatId] || {} : {}
+
+  if (!activeTable || !seatExists) {
+    console.warn('⏳ Table or seat not ready yet:', activeTable)
+    return (
+      <div
+        style={{
+          textAlign: 'center',
+          marginTop: 50,
+          fontFamily: 'Chakra Petch, sans-serif',
+        }}
+      >
+        Waiting for seat assignment...
+      </div>
+    )
+  }
+
+  
   return (
     <UIWrapper style={{ display: 'flex' }}>
       <Row>
         <Col sm={12} md={6}>
           <Row>
             <Col sm={4}>
-              <Button
-                small
-                secondary
-                onClick={fold}
-                style={{ minHeight: '100%' }}
-              >
+              <Button small secondary onClick={fold} style={{ minHeight: '100%' }}>
                 Fold
               </Button>
             </Col>
@@ -38,47 +54,42 @@ export const GameUI = ({
                 small
                 secondary
                 disabled={
-                  currentTable.callAmount !== currentTable.seats[seatId].bet &&
-                  currentTable.callAmount > 0
+                  (activeTable.callAmount ?? 0) !== (seat.bet ?? 0) &&
+                  (activeTable.callAmount ?? 0) > 0
                 }
                 onClick={check}
                 style={{ minHeight: '100%' }}
               >
                 Check
               </Button>
-            </Col>
-            <Col sm={4}>
+
               <Button
                 small
                 disabled={
-                  currentTable.callAmount === 0 ||
-                  currentTable.seats[seatId].bet >= currentTable.callAmount
+                  (activeTable.callAmount ?? 0) === 0 ||
+                  (seat.bet ?? 0) >= (activeTable.callAmount ?? 0)
                 }
                 onClick={call}
               >
-                Call{' '}
-                {/* {currentTable.callAmount &&
-                currentTable.seats[seatId].bet < currentTable.callAmount &&
-                currentTable.callAmount <= currentTable.seats[seatId].stack
-                  ? currentTable.callAmount - currentTable.seats[seatId].bet
-                  : ''} */}
+                Call
               </Button>
             </Col>
           </Row>
         </Col>
+
         <Col sm={12} md={6}>
           <Row>
             <Col sm={4}>
               <Button
                 small
-                onClick={() => raise(bet + currentTable.seats[seatId].bet)}
+                onClick={() => raise(bet + (seat.bet ?? 0))}
                 style={{ minHeight: '100%' }}
               >
                 Raise
               </Button>
             </Col>
             <Col
-              sm={{span: 7, offset: 1}}
+              sm={{ span: 7, offset: 1 }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -89,20 +100,20 @@ export const GameUI = ({
                 backgroundOrigin: 'border-box',
                 padding: '0px 5px',
                 clipPath: `polygon(
-    0 5px,
-    5px 0,
-    calc(100% - 5px) 0,
-    100% 5px,
-    100% calc(100% - 5px),
-    calc(100% - 5px) 100%,
-    5px 100%,
-    0% calc(100% - 5px),
-    0% 5px
-  )`,
+                  0 5px,
+                  5px 0,
+                  calc(100% - 5px) 0,
+                  100% 5px,
+                  100% calc(100% - 5px),
+                  calc(100% - 5px) 100%,
+                  5px 100%,
+                  0% calc(100% - 5px),
+                  0% 5px
+                )`,
               }}
             >
               <BetSlider
-                currentTable={currentTable}
+                currentTable={activeTable}
                 seatId={seatId}
                 bet={bet}
                 setBet={setBet}
@@ -112,18 +123,6 @@ export const GameUI = ({
           </Row>
         </Col>
       </Row>
-      {/* <Button
-        small
-        hidden
-        onClick={() =>
-          raise(
-            currentTable.seats[seatId].stack + currentTable.seats[seatId].bet,
-          )
-        }
-      >
-        All In (
-        {currentTable.seats[seatId].stack})
-      </Button> */}
     </UIWrapper>
   )
 }
