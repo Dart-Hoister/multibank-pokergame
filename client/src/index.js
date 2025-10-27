@@ -7,6 +7,13 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import Providers from './context/Providers';
 
+window.process = {
+  env: {
+    NODE_ENV: 'development',
+    REACT_APP_SOCKET_URI: 'http://localhost:7777',
+  }
+};
+
 // ✅ Polyfill process for Webpack 5 (safe for all browsers)
 const g = typeof window !== 'undefined' ? window : global;
 if (!g.process) {

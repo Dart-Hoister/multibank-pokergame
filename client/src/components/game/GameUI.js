@@ -40,89 +40,99 @@ export const GameUI = ({
 
   
   return (
-    <UIWrapper style={{ display: 'flex' }}>
-      <Row>
-        <Col sm={12} md={6}>
-          <Row>
-            <Col sm={4}>
-              <Button small secondary onClick={fold} style={{ minHeight: '100%' }}>
-                Fold
-              </Button>
-            </Col>
-            <Col sm={4}>
-              <Button
-                small
-                secondary
-                disabled={
-                  (activeTable.callAmount ?? 0) !== (seat.bet ?? 0) &&
-                  (activeTable.callAmount ?? 0) > 0
-                }
-                onClick={check}
-                style={{ minHeight: '100%' }}
-              >
-                Check
-              </Button>
+  <UIWrapper
+    style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      height: '100%',
+      paddingBottom: '4rem',
+    }}
+  >
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'center',
+        gap: '20px',
+        marginBottom: '1.5rem',
+      }}
+    >
+      <Button
+        small
+        secondary
+        onClick={fold}
+        style={{ minWidth: '100px', height: '45px' }}
+      >
+        Fold
+      </Button>
 
-              <Button
-                small
-                disabled={
-                  (activeTable.callAmount ?? 0) === 0 ||
-                  (seat.bet ?? 0) >= (activeTable.callAmount ?? 0)
-                }
-                onClick={call}
-              >
-                Call
-              </Button>
-            </Col>
-          </Row>
-        </Col>
+      <Button
+        small
+        secondary
+        disabled={
+          (currentTable.callAmount ?? 0) !== (currentTable.seats[seatId]?.bet ?? 0) &&
+          (currentTable.callAmount ?? 0) > 0
+        }
+        onClick={check}
+        style={{ minWidth: '100px', height: '45px' }}
+      >
+        Check
+      </Button>
 
-        <Col sm={12} md={6}>
-          <Row>
-            <Col sm={4}>
-              <Button
-                small
-                onClick={() => raise(bet + (seat.bet ?? 0))}
-                style={{ minHeight: '100%' }}
-              >
-                Raise
-              </Button>
-            </Col>
-            <Col
-              sm={{ span: 7, offset: 1 }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: '2px solid',
-                borderImage: 'linear-gradient(to bottom, #21a68e, #0d3733) 2',
-                backgroundImage: 'linear-gradient(to bottom, #187969, #081c1c)',
-                backgroundOrigin: 'border-box',
-                padding: '0px 5px',
-                clipPath: `polygon(
-                  0 5px,
-                  5px 0,
-                  calc(100% - 5px) 0,
-                  100% 5px,
-                  100% calc(100% - 5px),
-                  calc(100% - 5px) 100%,
-                  5px 100%,
-                  0% calc(100% - 5px),
-                  0% 5px
-                )`,
-              }}
-            >
-              <BetSlider
-                currentTable={activeTable}
-                seatId={seatId}
-                bet={bet}
-                setBet={setBet}
-                style={{ display: 'flex', alignItems: 'center' }}
-              />
-            </Col>
-          </Row>
-        </Col>
-      </Row>
-    </UIWrapper>
-  )
+      <Button
+        small
+        disabled={
+          (currentTable.callAmount ?? 0) === 0 ||
+          (currentTable.seats[seatId]?.bet ?? 0) >= (currentTable.callAmount ?? 0)
+        }
+        onClick={call}
+        style={{ minWidth: '100px', height: '45px' }}
+      >
+        Call
+      </Button>
+    </div>
+
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '15px',
+        justifyContent: 'center',
+      }}
+    >
+      <Button
+        small
+        onClick={() =>
+          typeof raise === 'function' &&
+          raise(bet + (currentTable.seats[seatId]?.bet || 0))
+        }
+        style={{
+          minWidth: '120px',
+          height: '45px',
+          background: 'linear-gradient(to right, #21a68e, #0d3733)',
+        }}
+      >
+        Raise
+      </Button>
+
+      <div
+        style={{
+          width: '200px',
+          border: '2px solid #21a68e',
+          borderRadius: '8px',
+          padding: '8px 10px',
+          background: 'rgba(0, 0, 0, 0.5)',
+        }}
+      >
+        <BetSlider
+          currentTable={currentTable}
+          seatId={seatId}
+          bet={bet}
+          setBet={setBet}
+        />
+      </div>
+    </div>
+  </UIWrapper>
+);
 }

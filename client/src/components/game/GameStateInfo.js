@@ -1,6 +1,5 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import styled from 'styled-components'
- 
 import ChipsAmountPill from './ChipsAmountPill'
 import { InfoPill } from './InfoPill'
 
@@ -15,32 +14,47 @@ const Wrapper = styled.div`
 `
 
 export const GameStateInfo = ({ currentTable }) => {
-   
+  // ✅ Defensive defaults
+  const players = Array.isArray(currentTable?.players)
+    ? currentTable.players
+    : []
+  const board = Array.isArray(currentTable?.board)
+    ? currentTable.board
+    : []
+  const sidePots = Array.isArray(currentTable?.sidePots)
+    ? currentTable.sidePots
+    : []
 
+  const handOver = !!currentTable?.handOver
+  const wentToShowdown = !!currentTable?.wentToShowdown
+  const mainPot = currentTable?.mainPot || 0
+
+  // ✅ Show safe info even if arrays aren't ready
   return (
     <Wrapper>
-      {currentTable.players.length <= 1 || currentTable.handOver ? (
+      {players.length <= 1 || handOver ? (
         <InfoPill>Waiting…</InfoPill>
       ) : (
         <InfoPill>
-          {currentTable.board.length === 0 && 'Pre-Flop'}
-          {currentTable.board.length === 3 && 'Flop'}
-          {currentTable.board.length === 4 && 'Turn'}
-          {currentTable.board.length === 5 && 'River'}
-          {currentTable.wentToShowdown && 'Showdown'}
+          {board.length === 0 && 'Pre-Flop'}
+          {board.length === 3 && 'Flop'}
+          {board.length === 4 && 'Turn'}
+          {board.length === 5 && 'River'}
+          {wentToShowdown && 'Showdown'}
         </InfoPill>
       )}
 
-      {!!currentTable.mainPot && (
+      {mainPot > 0 && (
         <ChipsAmountPill
-          chipsAmount={currentTable.mainPot}
+          chipsAmount={mainPot}
           style={{ minWidth: '150px' }}
         />
       )}
 
-      {currentTable.sidePots > 0 &&
-        currentTable.sidePots.map((sidePot) => (
+      {sidePots.length > 0 &&
+        sidePots.map((sidePot, index) => (
           <ChipsAmountPill
+            key={index}
             chipsAmount={sidePot.amount}
             style={{ minWidth: '150px' }}
           />

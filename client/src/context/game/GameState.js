@@ -1,83 +1,219 @@
-import React, { useReducer, useEffect, useContext } from "react";
-import socketContext from "../websocket/socketContext";
-import gameContext from "./gameContext";
-import gameReducer from "./gameReducer";
+import React, { useContext, useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  CS_CALL,
+  CS_CHECK,
+  CS_FOLD,
+  CS_JOIN_TABLE,
+  CS_LEAVE_TABLE,
+  CS_RAISE,
+  CS_REBUY,
+  CS_SIT_DOWN,
+  CS_STAND_UP,
+  SC_TABLE_JOINED,
+  SC_TABLE_LEFT,
+  SC_TABLE_UPDATED,
+} from '../../pokergame/actions';
+import socketContext from '../websocket/socketContext';
+import GameContext from './gameContext';
+import globalContext from '../global/globalContext';
 
 const GameState = ({ children }) => {
   const { socket } = useContext(socketContext);
+  const navigate = useNavigate();
 
-  const initialState = {
-    table: null,
-    seatId: null,
-    tableReady: false,
-    loading: true,
-  };
+  const [messages, setMessages] = useState([]);
+  const [currentTable, setCurrentTable] = useState(null);
+  const [seatId, setSeatId] = useState(null);
+  const [turn, setTurn] = useState(false);
+  const [turnTimeOutHandle, setHandle] = useState(null);
 
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const currentTableRef = useRef(currentTable);
 
+  /** G: keep table reference synced for async emits */
+  useEffect(() => {
+    currentTableRef.current = currentTable;
+
+    if (
+      seatId &&
+      currentTable &&
+      currentTable.seats &&
+      currentTable.seats[seatId] &&
+      turn !== currentTable.seats[seatId].turn
+    ) {
+      setTurn(currentTable.seats[seatId].turn);
+    }
+    // eslint-disable-next-line
+  }, [currentTable]);
+
+  /** G: handle automatic fold if player times out */
+  useEffect(() => {
+    if (turn && !turnTimeOutHandle) {
+      const handle = setTimeout(fold, 15000);
+      setHandle(handle);
+    } else {
+      if (turnTimeOutHandle) {
+        clearTimeout(turnTimeOutHandle);
+        setHandle(null);
+      }
+    }
+    // eslint-disable-next-line
+  }, [turn]);
+
+  /** G: setup core socket listeners */
   useEffect(() => {
     if (!socket) return;
 
-    console.log("🧩 GameState attaching listeners for socket:", socket.id);
+    window.addEventListener('unload', leaveTable);
+    window.addEventListener('beforeunload', leaveTable);
 
-    const attachListeners = () => {
-      // --- Lobby info ---
-      socket.on("SC_RECEIVE_LOBBY_INFO", (data) => {
-        console.log("📦 SC_RECEIVE_LOBBY_INFO", data);
-        dispatch({ type: "LOBBY_LOADED", payload: data });
-      });
+    // === Table updates ===
+    socket.on(SC_TABLE_UPDATED, ({ table, message, from }) => {
+      console.log(SC_TABLE_UPDATED, { table, message, from });
+      setCurrentTable(table);
+      if (message) addMessage(message);
+    });
 
-      // --- Table joined ---
-      socket.on("SC_TABLE_JOINED", (payload) => {
-        const table = payload?.table || payload;
-        const seatId = payload?.seatId ?? null;
+    // === Joined table ===
+    socket.on(SC_TABLE_JOINED, ({ tables, tableId }) => {
+      console.log(SC_TABLE_JOINED, { tables, tableId });
 
-        console.log("🎯 SC_TABLE_JOINED received:", table, "Seat:", seatId);
+      // ✅ G: handle backend emit structure { tables, tableId }
+      if (!tables || !Array.isArray(tables) || tables.length === 0) {
+        console.warn('⚠️ No tables received in SC_TABLE_JOINED');
+        return;
+      }
 
-        dispatch({
-          type: "TABLE_JOINED",
-          payload: { table, seatId },
-        });
-      });
+      // G: pick correct joined table
+      const joinedTable = tables.find((t) => t.id === tableId) || tables[0];
+      setCurrentTable(joinedTable);
 
-      // --- Table updated ---
-      socket.on("SC_TABLE_UPDATED", (payload) => {
-        const table = payload?.table || payload;
-        console.log("♻️ SC_TABLE_UPDATED received:", table);
+      // G: assign seatId heuristically
+      if (joinedTable && joinedTable.currentNumberPlayers > 0) {
+        setSeatId(joinedTable.currentNumberPlayers);
+      }
+    });
 
-        dispatch({
-          type: "TABLE_UPDATED",
-          payload: table,
-        });
-      });
-    };
+    // === Left table ===
+    socket.on(SC_TABLE_LEFT, ({ tables, tableId }) => {
+      console.log(SC_TABLE_LEFT, { tables, tableId });
+      setCurrentTable(null);
+      setMessages([]);
+    });
 
-    attachListeners();
-    socket.on("connect", attachListeners);
-
+    // G: cleanup listeners on unmount
     return () => {
-      socket.off("connect", attachListeners);
-      socket.off("SC_RECEIVE_LOBBY_INFO");
-      socket.off("SC_TABLE_JOINED");
-      socket.off("SC_TABLE_UPDATED");
+      window.removeEventListener('unload', leaveTable);
+      window.removeEventListener('beforeunload', leaveTable);
+      socket.off(SC_TABLE_UPDATED);
+      socket.off(SC_TABLE_JOINED);
+      socket.off(SC_TABLE_LEFT);
     };
+    // eslint-disable-next-line
   }, [socket]);
 
+  /** G: auto-join Table 1 when socket connects */
   useEffect(() => {
-    console.log("🧠 GameState updated:", state);
-  }, [state]);
+    if (socket) {
+      console.log('Auto-joining Table 1');
+      joinTable(1); // G: restored to 1 for original multi-table setup
+    }
+    // eslint-disable-next-line
+  }, [socket]);
 
+  /** === Core Actions === */
+
+  const joinTable = (tableId = 1) => {
+    console.log(CS_JOIN_TABLE, tableId);
+
+    // G: Temporary guest wallet until wallet connect integration
+    const wallet = {
+      id: 'guest-wallet',
+      address: 'guest-wallet',
+      balance: 10000,
+      name: 'Guest Player',
+    };
+
+    // ✅ G: matches backend expectation { tableId, wallet }
+    socket.emit(CS_JOIN_TABLE, { tableId, wallet });
+  };
+
+  const leaveTable = () => {
+    standUp();
+    if (currentTableRef.current && currentTableRef.current.id !== undefined) {
+      socket.emit(CS_LEAVE_TABLE, currentTableRef.current.id);
+    }
+    navigate('/');
+  };
+
+  const sitDown = (tableId, seatId, amount) => {
+    socket.emit(CS_SIT_DOWN, { tableId, seatId, amount });
+    console.log(CS_SIT_DOWN, { tableId, seatId, amount });
+    setSeatId(seatId);
+  };
+
+  const rebuy = (tableId, seatId, amount) => {
+    socket.emit(CS_REBUY, { tableId, seatId, amount });
+    console.log(CS_REBUY, { tableId, seatId, amount });
+  };
+
+  const standUp = () => {
+    if (currentTableRef.current) {
+      socket.emit(CS_STAND_UP, currentTableRef.current.id);
+      setSeatId(null);
+    }
+  };
+
+  const addMessage = (message) => {
+    setMessages((prev) => [...prev, message]);
+    console.log(message);
+  };
+
+  const fold = () => {
+    if (currentTableRef.current) {
+      socket.emit(CS_FOLD, currentTableRef.current.id);
+    }
+  };
+
+  const check = () => {
+    if (currentTableRef.current) {
+      socket.emit(CS_CHECK, currentTableRef.current.id);
+    }
+  };
+
+  const call = () => {
+    if (currentTableRef.current) {
+      socket.emit(CS_CALL, currentTableRef.current.id);
+    }
+  };
+
+  const raise = (amount) => {
+    if (currentTableRef.current) {
+      socket.emit(CS_RAISE, { tableId: currentTableRef.current.id, amount });
+    }
+  };
+
+  /** === Render Provider === */
   return (
-    <gameContext.Provider
+    <GameContext.Provider
       value={{
-        table: state.table,
-        seatId: state.seatId,
-        tableReady: state.tableReady,
-        loading: state.loading,
+        messages,
+        currentTable,
+        seatId,
+        joinTable,
+        leaveTable,
+        sitDown,
+        standUp,
+        addMessage,
+        fold,
+        check,
+        call,
+        raise,
+        rebuy,
       }}
     >
       {children}
-    </gameContext.Provider>
+    </GameContext.Provider>
   );
 };
 

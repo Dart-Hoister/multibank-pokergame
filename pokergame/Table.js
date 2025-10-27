@@ -582,6 +582,24 @@ class Table {
       return null;
     }
   }
+  
+    toSafeObject() {
+    return {
+    id: this.id,
+    name: this.name,
+    maxPlayers: this.maxPlayers,
+    seats: this.players
+      .filter(Boolean)
+      .map(p => ({
+        address: p.address,
+        name: p.name,
+        balance: p.balance,
+        seatIndex: p.seatIndex
+      })),
+    board: this.board,
+    pot: this.pot
+    };
+  }
 }
 
 module.exports = Table;

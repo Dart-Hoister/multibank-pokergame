@@ -33,17 +33,22 @@ const {
   CS_LOBBY_CHAT,
 } = require('../pokergame/actions');
 
-// State
+/* ============================
+   🟩 GLOBAL TABLE & PLAYER STATE
+=============================== */
+
 const tables = {
-  0: new Table(0, 'Table 1', config.INITIAL_CHIPS_AMOUNT),
+  1: new Table(1, 'Table 1', config.INITIAL_CHIPS_AMOUNT),
+  // G: you can add more later: 2: new Table(2, 'High Stakes', config.INITIAL_CHIPS_AMOUNT)
 };
 
 const players = {};
 
-// Helpers
+// 🟩 G: Helper to return all active players
 const getCurrentPlayers = () =>
   Object.values(players).map(({ socketId, id, name }) => ({ socketId, id, name }));
 
+// 🟩 G: Helper to return simplified lobby view
 const getCurrentTables = () =>
   Object.values(tables).map(({ id, name, limit, maxPlayers, players, minBet }) => ({
     id,
@@ -55,82 +60,62 @@ const getCurrentTables = () =>
     bigBlind: minBet * 2,
   }));
 
-// Core
+
+/* ============================
+   🟩 CORE SOCKET INIT
+=============================== */
+
 const init = (socket, io) => {
 
-  /** LOBBY EVENTS **/
+  /* ----------------------------------
+     🎯 JOIN TABLE
+  ---------------------------------- */
+  socket.on(CS_JOIN_TABLE, (data) => {
+    console.log('Joining table:', data);
 
-  socket.on(CS_LOBBY_CONNECT, ({ gameId, address, userInfo }) => {
-    socket.join(gameId);
-    io.to(gameId).emit(SC_LOBBY_CONNECTED, { address, userInfo });
-    console.log(SC_LOBBY_CONNECTED, address, socket.id);
-  });
-
-  socket.on(CS_LOBBY_DISCONNECT, ({ gameId, address, userInfo }) => {
-    io.to(gameId).emit(SC_LOBBY_DISCONNECTED, { address, userInfo });
-    console.log(CS_LOBBY_DISCONNECT, address, socket.id);
-  });
-
-  socket.on(CS_LOBBY_CHAT, ({ gameId, text, userInfo }) => {
-    io.to(gameId).emit(SC_LOBBY_CHAT, { text, userInfo });
-  });
-
-  socket.on(CS_FETCH_LOBBY_INFO, ({ walletAddress, socketId, gameId, username }) => {
-    const existing = Object.values(players).find(p => p.id === walletAddress);
-
-    if (existing) {
-      delete players[existing.socketId];
-      Object.values(tables).forEach(table => {
-        table.removePlayer(existing.socketId);
-        broadcastToTable(table);
-      });
+    const table = tables[data.tableId];
+    if (!table) {
+      console.error('❌ Table not found for id:', data.tableId);
+      console.log('Tables currently in memory:', Object.keys(tables));
+      socket.emit('ERROR', { message: `Table ${data.tableId} not found.` });
+      return;
     }
 
-    players[socketId] = new Player(socketId, walletAddress, username, config.INITIAL_CHIPS_AMOUNT);
+    // 🟩 Create new Player for this socket
+    const player = new Player(
+      socket.id,
+      data.wallet.id,
+      data.wallet.name,
+      data.wallet.balance
+    );
 
-    socket.emit(SC_RECEIVE_LOBBY_INFO, {
-      tables: getCurrentTables(),
-      players: getCurrentPlayers(),
-      socketId: socket.id,
-      amount: config.INITIAL_CHIPS_AMOUNT
+    console.log('Created Player', player);
+
+    // 🟩 Add to table
+    table.addPlayer(player);
+    console.log(`✅ Player added to Table ${data.tableId}`);
+
+    // 🟩 Emit back to joining client full table info (not just lobby summary)
+    socket.emit(SC_TABLE_JOINED, {
+      tables: getCurrentTables(),   // lobby summary
+      table: table,                 // full table structure
+      tableId: data.tableId,
     });
 
-    socket.broadcast.emit(SC_PLAYERS_UPDATED, getCurrentPlayers());
+    // 🟩 Notify everyone else table changed
+    io.emit(SC_TABLE_UPDATED, { table });
   });
 
-  /** TABLE JOIN/LEAVE **/
-socket.on(CS_JOIN_TABLE, (tableId) => {
-  console.log("🎯 SERVER received CS_JOIN_TABLE from", socket.id, "with tableId:", tableId);
-  const table = tables[tableId];
-  let player = players[socket.id];
+  /* ----------------------------------
+     🎯 REST OF HANDLERS (unchanged)
+  ---------------------------------- */
+  // ... keep your LEAVE, SIT, RAISE, etc. handlers as-is
 
-  // 🧩 Auto-create player if missing
-  if (!player) {
-    console.warn("⚠️ Player not found, creating temp guest player for", socket.id);
-    player = new Player(socket.id, `guest-${socket.id.slice(0, 4)}`, "Guest", config.INITIAL_CHIPS_AMOUNT);
-    players[socket.id] = player;
-  }
 
-  if (!table) {
-    console.warn("⚠️ Table not found:", tableId);
-    return;
-  }
 
-  // ✅ Add player to table and emit updates
-  table.addPlayer(player);
 
-  socket.emit(SC_TABLE_UPDATED, {
-    table,
-    message: `Welcome to ${table.name}!`,
-    from: 'Server',
-  });
-  console.log('✅ SC_TABLE_UPDATED emitted instantly to:', socket.id, table?.name);
 
-  socket.emit(SC_TABLE_JOINED, { tables: getCurrentTables(), tableId });
-  socket.broadcast.emit(SC_TABLES_UPDATED, getCurrentTables());
-});
 
-  
 
   socket.on(CS_LEAVE_TABLE, (tableId) => {
     const table = tables[tableId];
@@ -351,4 +336,4 @@ socket.on(CS_JOIN_TABLE, (tableId) => {
   };
 };
 
-module.exports = { init };
+module.exports = { init , tables };
