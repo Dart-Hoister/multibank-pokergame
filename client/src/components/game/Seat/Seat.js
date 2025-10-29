@@ -28,51 +28,51 @@ import './Seat.scss'
 export const Seat = ({ currentTable, seatNumber, sitDown }) => {
   const { chipsAmount } = useContext(globalContext)
   const { standUp, seatId, rebuy } = useContext(gameContext)
+   
 
-  // ✅ Always run hooks first (before any conditional returns)
+  //---OEM LINE---> const seat = currentTable.seats[seatNumber]
+  const seat = currentTable.seats[seatNumber]
   useEffect(() => {
-    console.log('Rendering seat', seatNumber, currentTable)
-  }, [currentTable, seatNumber])
+  console.log("🧠 Seat render check", seatNumber, currentTable?.seats?.[seatNumber]);
+}, [currentTable, seatNumber]);
 
-  // ✅ Defensive check for missing or invalid table
-  const hasTable = currentTable && Array.isArray(currentTable.seats)
-  const seat = hasTable ? currentTable.seats[seatNumber] || null : null
-  const maxBuyin = currentTable?.limit || 0
-  const minBuyIn = (currentTable?.minBet || 0) * 20
+  const maxBuyin = currentTable.limit
+  const minBuyIn = currentTable.minBet * 2 * 10
+
+  useEffect(() => {
+    console.log(currentTable, seatId, seatNumber, currentTable.seats[seatNumber])
+    // eslint-disable-next-line
+  }, [currentTable])
 
   const gameActions = {
-    CS_CALL: { text: 'Call', bgColor: '#feaa33' },
-    CS_FOLD: { text: 'Fold', bgColor: '#ff3332' },
-    CS_CHECK: { text: 'Check', bgColor: '#48ff52' },
-    CS_RAISE: { text: 'Raise', bgColor: '#179ddc' },
+    CS_CALL: {
+      text: 'Call',
+      bgColor: '#feaa33'
+    },
+    CS_FOLD: {
+      text: 'Fold',
+      bgColor: '#ff3332'
+    },
+    CS_CHECK: {
+      text: 'Check',
+      bgColor: '#48ff52'
+    },    
+    CS_RAISE: {
+      text: 'Raise',
+      bgColor: '#179ddc'
+    },
   }
 
-  // ✅ Safe early render if no table yet
-  if (!hasTable) {
-    return (
-      <StyledSeat>
-        <EmptySeat>
-          <div className="empty-set-wrapper">
-            <Markdown>
-              <span className="empty-seat">Loading...</span>
-            </Markdown>
-          </div>
-        </EmptySeat>
-      </StyledSeat>
-    )
-  }
-
-  // ✅ Regular seat render (unchanged visuals)
   return (
     <StyledSeat>
       {!seat ? (
-        <EmptySeat>
-          <div className="empty-set-wrapper">
-            <Markdown>
-              <span className="empty-seat">Empty Seat</span>
-            </Markdown>
-          </div>
-        </EmptySeat>
+        <>
+          <EmptySeat>
+            <div className="empty-set-wrapper">
+              <Markdown><span className="empty-seat">Empty Seat</span></Markdown>
+            </div>
+          </EmptySeat>
+        </>
       ) : (
         <PositionedUISlot
           style={{
@@ -90,16 +90,12 @@ export const Seat = ({ currentTable, seatNumber, sitDown }) => {
           >
             <ChipsAmountPill chipsAmount={seat.bet} />
             {!currentTable.handOver && seat.lastAction && (
-              <LastAction bgColor={gameActions[seat.lastAction]?.bgColor}>
-                {gameActions[seat.lastAction]?.text}
-              </LastAction>
+              <LastAction bgColor={gameActions[seat.lastAction]['bgColor']}>{gameActions[seat.lastAction]['text']}</LastAction>
             )}
           </PositionedUISlot>
-
           <PositionedUISlot>
             <OccupiedSeat seatNumber={seatNumber} hasTurn={seat.turn} />
           </PositionedUISlot>
-
           <PositionedUISlot
             left="4vh"
             style={{
@@ -111,7 +107,7 @@ export const Seat = ({ currentTable, seatNumber, sitDown }) => {
             origin="center right"
           >
             <Hand>
-              {Array.isArray(seat.hand) &&
+              {seat.hand &&
                 seat.hand.map((card, index) => (
                   <PokerCard
                     key={index}
@@ -140,14 +136,14 @@ export const Seat = ({ currentTable, seatNumber, sitDown }) => {
               top="-55px"
               left="-93px"
               origin="top left"
-              style={{ zIndex: '55' }}
+              style={{ zIndex: '55' }}            
             >
               <BigBlindButton />
             </PositionedUISlot>
           )}
 
           {currentTable.smallBlind === seatNumber && (
-            <PositionedUISlot
+            <PositionedUISlot            
               top="-55px"
               left="-93px"
               origin="top left"
@@ -162,19 +158,32 @@ export const Seat = ({ currentTable, seatNumber, sitDown }) => {
             style={{ minWidth: '150px', zIndex: '55' }}
             origin="bottom center"
           >
-            <p className="seat-name">{seat?.player?.name || 'Unknown'}</p>
-            {seat?.stack && (
+            <p className="seat-name">{seat.player.name}</p>
+            {seat.stack && (
               <p className="seat-stack">
                 {new Intl.NumberFormat(document.documentElement.lang).format(
-                  seat.stack
+                  seat.stack,
                 )}
               </p>
             )}
+
+            {/* <NameTag>
+              <ColoredText primary textAlign="center">
+                {convertOmittedAddress(seat.player.name)}
+                <br />
+                {seat.stack && (
+                  <ColoredText secondary>
+                    <PokerChip width="15" height="15" />{' '}
+                    {new Intl.NumberFormat(
+                      document.documentElement.lang,
+                    ).format(seat.stack)}
+                  </ColoredText>
+                )}
+              </ColoredText>
+            </NameTag> */}
           </PositionedUISlot>
         </PositionedUISlot>
       )}
     </StyledSeat>
   )
 }
-
-export default Seat

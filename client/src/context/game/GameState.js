@@ -68,14 +68,23 @@ const GameState = ({ children }) => {
     window.addEventListener('beforeunload', leaveTable);
 
     // === Table updates ===
+    socket.on(SC_TABLE_UPDATED, (data) => {
+  console.log(SC_TABLE_UPDATED, data);
+  if (data?.table) {
+    setCurrentTable(data.table);
+  } else {
+    console.warn("⚠️ No table object in SC_TABLE_UPDATED");
+  }
+});
+    /*
     socket.on(SC_TABLE_UPDATED, ({ table, message, from }) => {
       console.log(SC_TABLE_UPDATED, { table, message, from });
       setCurrentTable(table);
       if (message) addMessage(message);
-    });
+    });*/
 
-    // === Joined table ===
-    socket.on(SC_TABLE_JOINED, ({ tables, tableId }) => {
+    // === Joined table ===/*
+    /*socket.on(SC_TABLE_JOINED, ({ tables, tableId }) => {
       console.log(SC_TABLE_JOINED, { tables, tableId });
 
       // ✅ G: handle backend emit structure { tables, tableId }
@@ -92,7 +101,19 @@ const GameState = ({ children }) => {
       if (joinedTable && joinedTable.currentNumberPlayers > 0) {
         setSeatId(joinedTable.currentNumberPlayers);
       }
-    });
+    });*/
+    socket.on(SC_TABLE_JOINED, (data) => {
+  console.log(SC_TABLE_JOINED, data);
+
+  const joinedTable = data.table || (data.tables && data.tables[0]);
+  if (!joinedTable) {
+    console.warn("⚠️ No table in SC_TABLE_JOINED payload");
+    return;
+  }
+
+  setCurrentTable(joinedTable);
+  setSeatId(joinedTable.players?.length || 0);
+});
 
     // === Left table ===
     socket.on(SC_TABLE_LEFT, ({ tables, tableId }) => {
