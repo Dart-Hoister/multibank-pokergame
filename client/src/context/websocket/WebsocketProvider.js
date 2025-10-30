@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useContext } from 'react';
 import SocketContext from './socketContext';
-import io from 'socket.io-client';
+//import io from 'socket.io-client';
+import { io } from "socket.io-client";
+
+
 import { useNavigate } from 'react-router-dom';
 import {
   CS_DISCONNECT,
@@ -25,7 +28,7 @@ const WebSocketProvider = ({ children }) => {
     console.log('Initializing socket context');
 
     // ✅ Create and connect the socket
-    const newSocket = io(SOCKET_URI, {
+    const newSocket = io("http://localhost:7777", {
       transports: ['websocket'],
       upgrade: false,
       reconnection: true,

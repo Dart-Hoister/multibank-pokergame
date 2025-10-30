@@ -76,6 +76,8 @@ const GameState = ({ children }) => {
     console.warn("⚠️ No table object in SC_TABLE_UPDATED");
   }
 });
+
+
     /*
     socket.on(SC_TABLE_UPDATED, ({ table, message, from }) => {
       console.log(SC_TABLE_UPDATED, { table, message, from });
@@ -121,6 +123,8 @@ const GameState = ({ children }) => {
       setCurrentTable(null);
       setMessages([]);
     });
+
+    
 
     // G: cleanup listeners on unmount
     return () => {

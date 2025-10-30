@@ -28,10 +28,16 @@ import './Seat.scss'
 export const Seat = ({ currentTable, seatNumber, sitDown }) => {
   const { chipsAmount } = useContext(globalContext)
   const { standUp, seatId, rebuy } = useContext(gameContext)
-   
+
 
   //---OEM LINE---> const seat = currentTable.seats[seatNumber]
-  const seat = currentTable.seats[seatNumber]
+  const seat = currentTable?.seats?.[seatNumber] || null;
+  useEffect(() => {
+  console.log(`Seat ${seatNumber}:`, seat);
+}, [seat]);
+
+
+  
   useEffect(() => {
   console.log("🧠 Seat render check", seatNumber, currentTable?.seats?.[seatNumber]);
 }, [currentTable, seatNumber]);
@@ -186,4 +192,5 @@ export const Seat = ({ currentTable, seatNumber, sitDown }) => {
       )}
     </StyledSeat>
   )
+  
 }
