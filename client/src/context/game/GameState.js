@@ -68,13 +68,26 @@ const GameState = ({ children }) => {
     window.addEventListener('beforeunload', leaveTable);
 
     // === Table updates ===
-    socket.on(SC_TABLE_UPDATED, (data) => {
-  console.log(SC_TABLE_UPDATED, data);
+    // === Table updates ===
+socket.on(SC_TABLE_UPDATED, (data) => {
+  console.groupCollapsed(`🃏 ${SC_TABLE_UPDATED}`);
+  console.log("Raw payload:", data);
+  console.groupEnd();
+
+  // Support both structures: { table: {...} } or direct table object
   if (data?.table) {
     setCurrentTable(data.table);
+  } else if (data?.id && data?.seats) {
+    setCurrentTable(data);
   } else {
-    console.warn("⚠️ No table object in SC_TABLE_UPDATED");
+    console.warn("⚠️ SC_TABLE_UPDATED received malformed data:", data);
   }
+
+  // Optional: Show message in chat if backend includes one
+  if (data?.message) {
+    addMessage(data.message);
+  }
+
 });
 
 
